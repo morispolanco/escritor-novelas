@@ -67,11 +67,11 @@ export function AuthScreen({ onAuthenticated }: AuthScreenProps) {
             </h1>
           </div>
           <span className="mt-1.5 inline-flex items-center rounded-full border border-violeta/25 bg-violeta/8 px-2.5 py-0.5 text-xs font-medium text-violeta">
-            Narratólogo · Manual v1.8
+            Narratólogo · Manual v1.9
           </span>
           <p className="mt-3 text-sm leading-relaxed text-tinta/75">
             Diseña estructura, arcos de personajes y deudas narrativas con rigor
-            narratológico, y escribe cada capítulo bajo el Manual de estilo v1.8
+            narratológico, y escribe cada capítulo bajo el Manual de estilo v1.9
             («La escritura que conmueve»).
           </p>
         </div>

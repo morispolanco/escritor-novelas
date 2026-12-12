@@ -104,7 +104,7 @@ export async function POST(request: Request) {
         versionId,
         novelId,
         userId,
-        "Arranque inicial (Narratólogo + Manual v1.8)",
+        "Arranque inicial (Narratólogo + Manual v1.9)",
         sample.title,
         JSON.stringify(sample.chapters),
         wc,

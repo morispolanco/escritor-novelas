@@ -9,9 +9,9 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "Escritor de novelas — Narratólogo + Manual de estilo v1.8",
+  title: "Escritor de novelas — Narratólogo + Manual de estilo v1.9",
   description:
-    "Estudio de creación de novelas impulsado por el agente Narratólogo (McKee, Egri, Todorov, Genette, Propp, Barthes, Vogler, Truby) y el Manual de estilo de Moris Polanco (v1.8 · La escritura que conmueve).",
+    "Estudio de creación de novelas impulsado por el agente Narratólogo (McKee, Egri, Todorov, Genette, Propp, Barthes, Vogler, Truby) y el Manual de estilo de Moris Polanco (v1.9 · La escritura que conmueve).",
 };
 
 export default function RootLayout({

@@ -17,7 +17,7 @@ interface AuditRule {
   suggestion: string;
 }
 
-const MANUAL_V18_AUDIT_RULES: AuditRule[] = [
+const MANUAL_V19_AUDIT_RULES: AuditRule[] = [
   {
     regex:
       /\b(desgarrador|desgarradora|sobrecogedor|sobrecogedora|conmovedor|conmovedora|infinit(o|a)|inmens(o|a))\b/gi,
@@ -67,7 +67,7 @@ const MANUAL_V18_AUDIT_RULES: AuditRule[] = [
     category: "Expresión descartada en la voz",
     section: "Cap. 3.2–3.3",
     explanation:
-      "Fórmula burocrática o evitada en el Manual v1.8. Prefiere sustantivos y verbos concretos.",
+      "Fórmula burocrática o evitada en el Manual v1.9. Prefiere sustantivos y verbos concretos.",
     suggestion: "Reemplazar por giro directo y concreto",
   },
   {
@@ -156,7 +156,7 @@ export function auditProseWithManualV18(text: string): StyleAuditFinding[] {
   const findings: StyleAuditFinding[] = [];
   if (!text.trim()) return findings;
 
-  for (const rule of MANUAL_V18_AUDIT_RULES) {
+  for (const rule of MANUAL_V19_AUDIT_RULES) {
     const matches = Array.from(text.matchAll(rule.regex));
     for (const m of matches.slice(0, 3)) {
       findings.push({
@@ -185,7 +185,10 @@ export interface NarratologistInput {
   storyBible: StoryBible;
   instruction: string;
   targetCharacterName?: string;
+  authorInterests?: string;
 }
+
+export const auditProseWithManualV19 = auditProseWithManualV18;
 
 export function runNarratologistLocally(
   input: NarratologistInput,
@@ -208,6 +211,263 @@ export function runNarratologistLocally(
     ? "Desde el corredor llegaba el olor a tierra mojada y el ruido lejano de un bus subiendo la calzada."
     : "Desde la ventana llegaba el ruido parejo del tráfico y el golpe seco de una puerta en el piso de abajo.";
 
+  if (input.task === "suggest_themes") {
+    const seed = (input.authorInterests || input.instruction || "").trim();
+    const seedNote = seed
+      ? `Orientado por tus intereses («${seed.slice(0, 120)}»).`
+      : "Orientado a humanismo hispano, filosofía realista, vida en Guatemala y dilemas morales sin sermón.";
+
+    return {
+      source: "local",
+      model,
+      fallbackReason,
+      task: input.task,
+      frameworkUsed: "McKee (Idea controladora) + Egri (Premisa) + Manual v1.9",
+      diagnosis: `Tres propuestas de tema y trama diseñadas para tu voz editorial y el Manual v1.9. ${seedNote} Cada una parte de una pérdida verificable (Cap. 2.1), un objeto testigo concreto (Cap. 13.7) y un conflicto moral sin moraleja (Cap. 14.6).`,
+      structuralNotes: [
+        "Cada trama evita la tesis explícita: el argumento moral (Truby) emerge del costo de las decisiones, no del discurso del narrador.",
+        "Las tres se sostienen sobre el mapa de la pérdida (Cap. 2.1) y el español de Guatemala en redonda sin costumbrismo forzado (Cap. 4, G-1–G-10).",
+      ],
+      narrativeDebtsUpdate: [
+        "Al elegir una trama, el objeto testigo se convertirá en la primera deuda narrativa (arma de Chéjov).",
+      ],
+      styleAudit: [],
+      themeSuggestions: [
+        {
+          id: "trama_imprenta",
+          title: "La última prueba de galera",
+          theme: "Memoria, oficio del lenguaje y fidelidad frente a la obsolescencia",
+          premise:
+            "Un tipógrafo retirado en La Antigua recibe el encargo de componer en plomo un folleto póstumo que contradice la versión oficial sobre la desaparición de su hermano hace treinta años.",
+          controllingIdea:
+            "La honradez con las palabras exige aceptar el costo real de nombrar lo que una familia prefirió callar (McKee).",
+          lossMap:
+            "El protagonista pierde la paz doméstica que había comprado con treinta años de silencio; su sobrina pierde la imagen intacta del padre.",
+          witnessObject:
+            "Un componedor de bronce con tres tipos de plomo gastados que ya no marcan bien la letra «r».",
+          framework: "Todorov (Ruptura del equilibrio) + Vargas Llosa (Dato escondido, Cap. 20.3)",
+          manualBacking:
+            "Cap. 2.1 (mapa de la pérdida), Cap. 3.3 («honradez» como eje moral), Cap. 13.7 (objeto testigo), Cap. 20.1 (Delibes: exactitud del oficio) y Cap. 4 (G-1–G-10).",
+          whyItFitsAuthor:
+            "Une tu pasión por la edición, el idioma y la honradez intelectual con una escena guatemalteca concreta y sobria, sin sermones.",
+        },
+        {
+          id: "trama_algoritmo",
+          title: "El corrector invisible",
+          theme: "Ética de la inteligencia artificial, autoría y verdad frente a la comodidad",
+          premise:
+            "Un profesor de filosofía en la ciudad de Guatemala descubre que el sistema de IA que adoptó su facultad para corregir tesis está reescribiendo silenciosamente las citas históricas de un expediente cívico delicado.",
+          controllingIdea:
+            "Delegar el juicio moral en una máquina cómoda destruye la responsabilidad personal cuando más se necesita (Egri / Truby).",
+          lossMap:
+            "El profesor arriesga su cátedra y la amistad de veinte años con el decano que firmó el contrato; una alumna arriesga perder su graduación.",
+          witnessObject:
+            "Un ejemplar subrayado a lápiz con notas al margen en tinta verde que no coincide con la versión digital.",
+          framework: "Truby (Argumento moral) + Borges (Ficción con rigor de documento, Cap. 20.6)",
+          manualBacking:
+            "Cap. 9 (disciplina de fuentes: «la firma es uno»), Cap. 12 (contención sin discurso), Cap. 20.6 (Borges: rigor documental y poda) y Cap. 20.7 (Pérez-Reverte: diálogo cortante con subtexto).",
+          whyItFitsAuthor:
+            "Cruza tu trabajo en ética de la IA, academia y humanismo con un suspenso intelectual sobrio y verosímil.",
+        },
+        {
+          id: "trama_casa",
+          title: "Los linderos del agua",
+          theme: "Herencia familiar, justicia práctica y perdón sin sentimentalismo",
+          premise:
+            "Dos hermanos que llevan diez años sin hablarse deben medir juntos, durante una semana de lluvia en Sacatepéquez, la finca que heredaron para decidir qué parcela venden y cuál conservan para el caserío.",
+          controllingIdea:
+            "La justicia en lo pequeño solo es posible cuando se renuncia a tener la última palabra sobre el agravio antiguo (McKee).",
+          lossMap:
+            "Ambos pierden la comodidad del rencor ordenado; el hermano mayor pierde el control sobre la historia familiar.",
+          witnessObject:
+            "Una cinta métrica de tela engrasada y el plano en papel mantequilla con las medidas que dejó el padre.",
+          framework: "Kishōtenketsu + Genette (Focalización interna estrecha y analepsis sobrias)",
+          manualBacking:
+            "Cap. 12.1–12.4 (contención y corte antes del clímax), E-23 (algo en las manos), Cap. 4 (G-9 voseo completo con tildes en diálogo) y Cap. 20.2 (García Márquez: objetos físicos que cargan la historia).",
+          whyItFitsAuthor:
+            "Permite desplegar tu oído para el diálogo guatemalteco natural, la precisión física y el dilema ético encarnado en acciones mínimas.",
+        },
+      ],
+    };
+  }
+
+  if (input.task === "build_editorial_plan") {
+    const cleanTitle = input.novelTitle.trim() || "Nueva novela";
+    const cleanPremise =
+      input.premise.trim() ||
+      "Un protagonista se enfrenta a una decisión moral concreta que pone a prueba su memoria y sus lealtades.";
+    const cleanIdea =
+      input.controllingIdea.trim() ||
+      "La honradez en lo concreto exige pagar un costo real y renunciar a las coartadas cómodas (McKee).";
+
+    return {
+      source: "local",
+      model,
+      fallbackReason,
+      task: input.task,
+      frameworkUsed: `${fw.label} + Manual de estilo v1.9`,
+      diagnosis: `Plan editorial y arquitectura de estilo construidos para «${cleanTitle}» conforme al Manual v1.9. Define voz, ritmo, presupuesto emocional, política de léxico guatemalteco (G-1–G-10), maestros faro (Cap. 19–20) y escaleta de cinco capítulos.`,
+      structuralNotes: [
+        `Premisa operativa: ${cleanPremise}`,
+        "Respaldo Manual v1.9: cada capítulo tiene un objetivo narratológico y una regla dominante del manual para guiar la redacción párrafo por párrafo.",
+      ],
+      narrativeDebtsUpdate: [
+        "Plantar el objeto testigo en el Capítulo 1 y cobrarlo transformado en el Capítulo 5.",
+      ],
+      styleAudit: [],
+      editorialPlan: {
+        controllingIdea: cleanIdea,
+        structureModel: "Tres actos en cinco capítulos (McKee / Todorov)",
+        narrativeVoice: input.voice,
+        styleGuidelines: [
+          "Regla de oro (Cap. 12): administrar la emoción sin nombrarla; cero adjetivos emocionales (E-13) y cero adverbios explicativos (E-14).",
+          "Sintaxis y ritmo (Cap. 5 y 13.5): alternar frases de desarrollo sereno con frases cortas de cierre que detengan al lector (Machado, Cap. 19.4).",
+          "Diálogo sobrio (Cap. 7 y 20.7): raya larga pegada («—»), verbos de habla neutros («dijo», «preguntó») y subtexto en lugar de explicaciones.",
+          "Poda de inventario personal (Cap. 18): vigilar «con esa…», evitar el verbo «sentir» para emociones y no resumir las escenas centrales.",
+        ],
+        guatemalaPolicy: input.settingGuatemala
+          ? "Español de Guatemala en redonda (Cap. 4, G-1–G-10): léxico regional integrado sin cursivas ni paréntesis explicativos; voseo completo con tildes («tenés», «mirá», «fijate», G-9) solo en boca de personajes que vosean; ortografía panhispánica estricta (G-8)."
+          : "Español culto panhispánico (Cap. 6–8): norma RAE/ASALE vigente, sin localismos forzados ni calcos del inglés.",
+        mentorAuthors: [
+          "Miguel Delibes (Cap. 20.1): exactitud léxica del oficio y oralidad sin caricatura.",
+          "Jorge Luis Borges (Cap. 20.6): poda del adjetivo previsible y serenidad documental.",
+          "Mario Vargas Llosa (Cap. 20.3): dato escondido para tensar las escenas sin levantar la voz.",
+        ],
+        emotionalBudget:
+          "Reservar el mayor peso emocional para dos quiebres (final del Cap. 3 y clímax del Cap. 5). Cortar cada escena una línea antes del desborde (E-20) y cerrar en un gesto físico u objeto testigo (Cap. 13.12).",
+        actSetup:
+          "Acto I (Cap. 1): mundo ordinario con una rutina concreta, aparición del objeto testigo y perturbación inicial (Todorov).",
+        actConfrontation:
+          "Acto II (Cap. 2–4): complicaciones crecientes, un dato escondido que reordena el pasado (Vargas Llosa) y la crisis donde cae la mentira del protagonista.",
+        actResolution:
+          "Acto III (Cap. 5): decisión irreversible en escena plena (no resumida, Cap. 18.5), cobro de la deuda narrativa y nuevo equilibrio sobrio.",
+        protagonistArc: {
+          name: protagonist === "El protagonista" ? "Anselmo Morales" : protagonist,
+          role: "Protagonista",
+          want: "Resolver el asunto con discreción sin alterar su vida ordenada.",
+          need: "Asumir el costo de la verdad y dejar de protegerse detrás del silencio.",
+          ghostWound: "Una omisión antigua que le ahorró un conflicto pero dañó a alguien cercano.",
+          lieBelieved: "«Si nadie lo nombra en voz alta, el pasado deja de cobrar intereses».",
+        },
+        chapterOutline: [
+          {
+            number: 1,
+            title: "Capítulo 1. La rutina y el encargo",
+            summary:
+              "Establecer el mundo ordinario con precisión física, introducir el objeto testigo y detonar el conflicto sin explicar su alcance.",
+            manualFocus: "Cap. 13.1 (detalle concreto), E-23 (algo en las manos) y Cap. 20.1 (Delibes).",
+          },
+          {
+            number: 2,
+            title: "Capítulo 2. La primera contradicción",
+            summary:
+              "El protagonista busca una salida cómoda y choca con un interlocutor que oculta un dato clave (código hermenéutico de Barthes).",
+            manualFocus: "Cap. 20.3 (dato escondido) y Cap. 20.7 (diálogo cortante con subtexto).",
+          },
+          {
+            number: 3,
+            title: "Capítulo 3. El punto de giro",
+            summary:
+              "Sale a la luz un hecho que invalida la coartada del protagonista; la escena se corta antes del desborde (E-20).",
+            manualFocus: "Cap. 12.4 (corte antes del clímax) y Cap. 13.5 (frase corta tras frase larga).",
+          },
+          {
+            number: 4,
+            title: "Capítulo 4. El costo de sostener la mentira",
+            summary:
+              "Noche oscura del arco: el silencio empieza a dañar a un tercero y el protagonista pierde su margen de neutralidad.",
+            manualFocus: "Cap. 13.4 (el cuerpo antes que el adjetivo) y Cap. 18.2 (evitar el verbo «sentir»).",
+          },
+          {
+            number: 5,
+            title: "Capítulo 5. La cuenta saldada",
+            summary:
+              "Decisión en escena plena, cobro del objeto testigo y cierre abierto sin moraleja (Cap. 13.12).",
+            manualFocus: "Cap. 13.12 (final que no explica) y Cap. 20.2 (García Márquez: cierre seco).",
+          },
+        ],
+      },
+    };
+  }
+
+  if (input.task === "write_paragraph_options") {
+    const existingParas = activeText
+      .split(/\n\s*\n+/)
+      .map((p) => p.trim())
+      .filter(Boolean);
+    const nextParaNum = existingParas.length + 1;
+    const promptCue = input.instruction.trim();
+    const cueClause = promptCue
+      ? ` ${promptCue.replace(/\.$/, "")}.`
+      : "";
+
+    const opt1Text = isFirstPerson
+      ? `Apoyé ${witnessObj} junto a la esquina gastada de la mesa y conté despacio las hojas antes de volver a cerrar la carpeta.${cueClause} Afuera pasó un bus frenando en la cuesta y las ventanas vibraron un segundo.`
+      : `${protagonist} apoyó ${witnessObj} junto a la esquina gastada de la mesa y repasó con el pulgar el borde doblado del papel.${cueClause} Afuera pasó un bus frenando en la cuesta y los vidrios vibraron un segundo.`;
+
+    const opt2Text = isFirstPerson
+      ? `Me sequé las palmas en el pantalón y acerqué la silla a la lámpara.${cueClause} No había nada que discutir todavía. Solo el ruido parejo del agua en la pila del patio.`
+      : `${protagonist} se secó las palmas en el pantalón y acercó la silla a la luz amarilla del foco.${cueClause} No había nada que discutir todavía. Solo el goteo parejo en la pila del patio.`;
+
+    const opt3Text = input.settingGuatemala
+      ? `—No dejés eso a la vista —dijo ${secondChar} sin levantar los ojos del cuaderno—. Si alguien pregunta hoy, nadie tocó ese cajón.${cueClause}`
+      : `—No dejes eso a la vista —dijo ${secondChar} sin levantar los ojos del cuaderno—. Si alguien pregunta hoy, nadie tocó ese cajón.${cueClause}`;
+
+    return {
+      source: "local",
+      model,
+      fallbackReason,
+      task: input.task,
+      frameworkUsed: `${fw.label} + Manual v1.9`,
+      diagnosis: `Tres opciones para el párrafo ${nextParaNum} de «${input.activeChapter?.title || "Capítulo activo"}», cada una respaldada en reglas concretas del Manual de estilo v1.9 y en un movimiento narratológico distinto.`,
+      structuralNotes: [
+        `Párrafo ${nextParaNum}: elige el enfoque que mejor administre la curva de tensión actual (objeto testigo, ritmo cortado o diálogo con subtexto).`,
+      ],
+      narrativeDebtsUpdate:
+        openDebts.length > 0
+          ? [`Deuda activa a tener presente: ${openDebts[0].promise}`]
+          : [],
+      styleAudit: [],
+      paragraphOptions: [
+        {
+          id: "opt_a",
+          label: "Opción 1 · Contención, objeto testigo y mundo indiferente",
+          text: opt1Text,
+          manualRules: ["E-2", "E-22", "E-23", "Cap. 13.7", "Cap. 20.2 García Márquez"],
+          manualBacking:
+            "Pone un objeto concreto en las manos del personaje (E-23, Cap. 13.7), evita nombrar emociones (E-13) y deja entrar el ruido indiferente del exterior (E-22).",
+          narratologicalRole:
+            "Ancla la escena en lo físico (código proairético de Barthes) y siembra continuidad material sin apresurar el conflicto.",
+        },
+        {
+          id: "opt_b",
+          label: "Opción 2 · Cuerpo antes que el adjetivo y ritmo cortado",
+          text: opt2Text,
+          manualRules: ["Cap. 13.4", "Cap. 13.5", "Cap. 19.4 Machado", "Cap. 20.6 Borges"],
+          manualBacking:
+            "Traduce la tensión a un gesto corporal verificable (Cap. 13.4), poda todo adjetivo emocional (Borges, Cap. 20.6) y remata con dos frases cortas que detienen el ritmo (Cap. 13.5).",
+          narratologicalRole:
+            "Ralentiza la duración escénica (Genette) para que el lector perciba la pausa antes de una decisión o revelación.",
+        },
+        {
+          id: "opt_c",
+          label: "Opción 3 · Dato escondido y diálogo seco con subtexto",
+          text: opt3Text,
+          manualRules: [
+            "Cap. 7 (Raya larga)",
+            input.settingGuatemala ? "Cap. 4 / G-9 (Voseo)" : "Cap. 6 (Norma RAE)",
+            "Cap. 20.3 Vargas Llosa",
+            "Cap. 20.7 Pérez-Reverte",
+          ],
+          manualBacking:
+            "Abre fricción directa mediante diálogo con raya larga y verbo neutro «dijo» (Cap. 7), sin verbos teatrales ni explicación de lo que oculta el cajón (Vargas Llosa, Pérez-Reverte).",
+          narratologicalRole:
+            "Activa el código hermenéutico (Barthes) mediante un dato escondido que obliga al lector a preguntarse qué hay en el cajón.",
+        },
+      ],
+    };
+  }
+
   if (input.task === "analyze_structure") {
     const openDebtText =
       openDebts.length > 0
@@ -224,7 +484,7 @@ export function runNarratologistLocally(
       structuralNotes: [
         `Marco aplicado (${fw.short}): ${fw.focus}`,
         `Deudas narrativas activas (arma de Chéjov): ${openDebtText}`,
-        `Auditoría de estilo v1.8 sobre el capítulo activo: ${styleAudit.length} hallazgo(s) detectado(s).`,
+        `Auditoría de estilo v1.9 sobre el capítulo activo: ${styleAudit.length} hallazgo(s) detectado(s).`,
         "Comprueba la asimetría de información (Genette): qué sabe el lector antes que el personaje para sostener angustia, o qué ignora para provocar anagnórisis.",
       ],
       narrativeDebtsUpdate: openDebts.map((d) => `Pendiente: ${d.promise}`),
@@ -251,7 +511,7 @@ export function runNarratologistLocally(
       structuralNotes: [
         `Deseo vs. necesidad: ${existing ? `${existing.want} ↔ ${existing.need}` : "Define una meta externa concreta y una carencia moral que la contradiga."}`,
         `Mentira creída (Vogler / Truby): ${existing?.lieBelieved || "Formula la creencia falsa que gobierna sus decisiones al inicio del relato."}`,
-        "Regla E-8 y E-11 del Manual v1.8: no defiendas al personaje ni lo vuelvas víctima sin sombra; su defecto es lo que hace que el lector se reconozca.",
+        "Regla E-8 y E-11 del Manual v1.9: no defiendas al personaje ni lo vuelvas víctima sin sombra; su defecto es lo que hace que el lector se reconozca.",
       ],
       narrativeDebtsUpdate: [
         `Verificar que la herida previa de ${charName} se manifieste en acciones concretas, no en explicaciones del narrador.`,
@@ -267,10 +527,10 @@ export function runNarratologistLocally(
       fallbackReason,
       task: input.task,
       frameworkUsed: fw.label,
-      diagnosis: `Consulta respondida desde ${fw.label} y el Manual v1.8: ante «${input.instruction || "la situación actual del manuscrito"}», conviene distinguir primero si la fricción está en la fabula (lo que ocurre) o en el sjuzhet (el orden, la focalización y la duración escénica según Genette).`,
+      diagnosis: `Consulta respondida desde ${fw.label} y el Manual v1.9: ante «${input.instruction || "la situación actual del manuscrito"}», conviene distinguir primero si la fricción está en la fabula (lo que ocurre) o en el sjuzhet (el orden, la focalización y la duración escénica según Genette).`,
       structuralNotes: [
         `Aplicación de ${fw.short}: convierte cualquier explicación abstracta en un giro de expectativa (McKee) o en un enigma del código hermenéutico (Barthes).`,
-        "Aplica la regla de oro del Manual v1.8 (Cap. 12): la emoción se administra, no se pide. Corta la escena una línea antes del clímax (E-20).",
+        "Aplica la regla de oro del Manual v1.9 (Cap. 12): la emoción se administra, no se pide. Corta la escena una línea antes del clímax (E-20).",
         `Deudas narrativas vigentes: ${openDebts.length > 0 ? openDebts[0].promise : "Planta un objeto testigo concreto (E-2) que reaparezca en tres momentos."}`,
       ],
       narrativeDebtsUpdate: openDebts.map((d) => d.promise),
@@ -308,12 +568,12 @@ export function runNarratologistLocally(
     fallbackReason,
     task: input.task,
     frameworkUsed: fw.label,
-    diagnosis: `Borrador generado localmente bajo ${fw.label} y el Manual v1.8: escena en focalización contenida (Genette), con objeto concreto en manos del personaje (E-2, E-23), diálogo con raya larga sin verbos teatrales y corte seco antes de explicar la emoción (E-20, Cap. 13.12).`,
+    diagnosis: `Borrador generado localmente bajo ${fw.label} y el Manual v1.9: escena en focalización contenida (Genette), con objeto concreto en manos del personaje (E-2, E-23), diálogo con raya larga sin verbos teatrales y corte seco antes de explicar la emoción (E-20, Cap. 13.12).`,
     generatedTitle,
     generatedProse,
     structuralNotes: [
       `Estructura (${fw.short}): la escena desplaza la tensión mediante acción observable y subtexto (código proairético y hermenéutico de Barthes).`,
-      `Reglas v1.8 aplicadas: cero adjetivos emocionales (E-13), acción con las manos (E-23) y cierre sin moraleja (Cap. 13.12).`,
+      `Reglas v1.9 aplicadas: cero adjetivos emocionales (E-13), acción con las manos (E-23) y cierre sin moraleja (Cap. 13.12).`,
     ],
     narrativeDebtsUpdate:
       openDebts.length > 0

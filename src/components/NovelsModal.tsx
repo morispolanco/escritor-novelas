@@ -6,6 +6,7 @@ import {
   FileJson,
   Plus,
   Trash2,
+  Upload,
   X,
 } from "lucide-react";
 import type { NovelSummary } from "@/types/editorial";
@@ -18,6 +19,7 @@ interface NovelsModalProps {
   onCreateNovel: (title: string, premise: string, useSample: boolean) => void;
   onDeleteNovel: (novel: NovelSummary) => void;
   onImportBackup: (file: File) => void;
+  onOpenImportFullNovel: () => void;
   onClose: () => void;
 }
 
@@ -29,6 +31,7 @@ export function NovelsModal({
   onCreateNovel,
   onDeleteNovel,
   onImportBackup,
+  onOpenImportFullNovel,
   onClose,
 }: NovelsModalProps) {
   const [newTitle, setNewTitle] = useState("");
@@ -101,10 +104,21 @@ export function NovelsModal({
             </button>
             <button
               type="button"
+              onClick={() => {
+                onClose();
+                onOpenImportFullNovel();
+              }}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-violeta/40 bg-violeta/8 px-3 py-2 text-xs font-medium text-violeta transition hover:bg-violeta/15"
+            >
+              <Upload className="h-3.5 w-3.5" />
+              Cargar novela por capítulos (.txt / .md)
+            </button>
+            <button
+              type="button"
               onClick={() => onCreateNovel("La casa de la calzada", "", true)}
               className="inline-flex items-center gap-1.5 rounded-xl border border-piedra bg-white px-3 py-2 text-xs font-medium text-tinta transition hover:bg-pergamino"
             >
-              Crear con proyecto de ejemplo
+              Proyecto de ejemplo
             </button>
             <input
               ref={fileRef}
@@ -123,7 +137,7 @@ export function NovelsModal({
               className="inline-flex items-center gap-1.5 rounded-xl border border-piedra bg-white px-3 py-2 text-xs font-medium text-tinta transition hover:bg-pergamino"
             >
               <FileJson className="h-3.5 w-3.5 text-violeta" />
-              Importar respaldo .json
+              Respaldo .json
             </button>
           </div>
         </div>

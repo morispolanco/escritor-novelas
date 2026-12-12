@@ -49,7 +49,7 @@ export function TopBar({
             Escritor de novelas
           </span>
           <span className="hidden items-center rounded-full border border-violeta/25 bg-violeta/8 px-2 py-0.5 text-[11px] font-medium text-violeta md:inline-flex">
-            Narratólogo · Manual v1.8
+            Narratólogo · Manual v1.9
           </span>
           <span
             className="inline-flex items-center gap-1 rounded-full border border-piedra bg-pergamino/70 px-2 py-0.5 text-[11px] text-tinta/75"
@@ -89,7 +89,7 @@ export function TopBar({
             className="inline-flex items-center gap-1.5 rounded-lg border border-piedra bg-white px-2.5 py-1.5 text-xs font-medium text-tinta transition hover:bg-pergamino"
           >
             <BookMarked className="h-3.5 w-3.5 text-violeta" />
-            <span>Manual v1.8</span>
+            <span>Manual v1.9</span>
           </button>
 
           <button
@@ -115,7 +115,7 @@ export function TopBar({
             title={
               openrouterConfigured
                 ? "Modelo IA en OpenRouter (con respaldo local automático)"
-                : "Sin clave OpenRouter en servidor: opera con motor local de Narratólogo + Manual v1.8"
+                : "Sin clave OpenRouter en servidor: opera con motor local de Narratólogo + Manual v1.9"
             }
           >
             <Sparkles className="h-3.5 w-3.5 shrink-0 text-violeta" />

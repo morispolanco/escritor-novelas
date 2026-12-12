@@ -6,6 +6,8 @@ import { AuthScreen } from "@/components/AuthScreen";
 import { ChapterEditorColumn } from "@/components/ChapterEditorColumn";
 import { ConfirmModal } from "@/components/ConfirmModal";
 import { ExportModal } from "@/components/ExportModal";
+import { ImportNovelModal } from "@/components/ImportNovelModal";
+import { IntegrateNovelModal } from "@/components/IntegrateNovelModal";
 import { ManualModal } from "@/components/ManualModal";
 import {
   NarratologistStudio,
@@ -15,12 +17,15 @@ import { NovelsModal } from "@/components/NovelsModal";
 import { SaveVersionModal } from "@/components/SaveVersionModal";
 import { ToastContainer } from "@/components/ToastContainer";
 import { TopBar } from "@/components/TopBar";
-import { auditProseWithManualV18 } from "@/lib/narratologist-engine";
+import { auditProseWithManualV19 } from "@/lib/narratologist-engine";
 import { exportNovelToVectorPdf } from "@/lib/pdf-export";
 import { countChaptersWords, sanitizeFilename } from "@/lib/text-utils";
 import {
   AI_MODELS,
+  DEFAULT_AUTHOR_PROFILE,
   type ChapterItem,
+  type EditorialPlanProposal,
+  type ThemePlotSuggestion,
   type ClosureChecks,
   type NarrativeVoice,
   type NarratologistResponse,
@@ -95,8 +100,11 @@ export function NovelWriterApp() {
   >("saved");
 
   // Estado del estudio narratológico
-  const [studioTab, setStudioTab] = useState<StudioTab>("escribir");
-  const [task, setTask] = useState<NarratologistTask>("write_scene");
+  const [studioTab, setStudioTab] = useState<StudioTab>("temas");
+  const [task, setTask] = useState<NarratologistTask>("write_paragraph_options");
+  const [authorInterests, setAuthorInterests] = useState<string>(
+    DEFAULT_AUTHOR_PROFILE
+  );
   const [framework, setFramework] =
     useState<TheoreticalFrameworkId>("mckee_egri");
   const [voice, setVoice] = useState<NarrativeVoice>("tercera_estrecha");
@@ -111,6 +119,8 @@ export function NovelWriterApp() {
 
   // Modales y avisos
   const [novelsModalOpen, setNovelsModalOpen] = useState(false);
+  const [importNovelModalOpen, setImportNovelModalOpen] = useState(false);
+  const [integrateNovelModalOpen, setIntegrateNovelModalOpen] = useState(false);
   const [manualModalOpen, setManualModalOpen] = useState(false);
   const [saveVersionModalOpen, setSaveVersionModalOpen] = useState(false);
   const [exportModalOpen, setExportModalOpen] = useState(false);
@@ -472,7 +482,7 @@ export function NovelWriterApp() {
   );
 
   const chapterAudit = useMemo(
-    () => auditProseWithManualV18(activeChapter?.content ?? ""),
+    () => auditProseWithManualV19(activeChapter?.content ?? ""),
     [activeChapter?.content]
   );
 
@@ -551,6 +561,30 @@ export function NovelWriterApp() {
     });
   };
 
+  const handleMoveChapter = (id: string, direction: -1 | 1) => {
+    const idx = chapters.findIndex((c) => c.id === id);
+    const target = idx + direction;
+    if (idx < 0 || target < 0 || target >= chapters.length) return;
+    pushUndoSnapshot("reordenar capítulos");
+    setChapters((prev) => {
+      const copy = [...prev];
+      const [moved] = copy.splice(idx, 1);
+      copy.splice(target, 0, moved);
+      return copy.map((c, i) => ({ ...c, number: i + 1 }));
+    });
+    markDirty();
+  };
+
+  const handleSaveChapterOrder = (orderedChapters: ChapterItem[]) => {
+    pushUndoSnapshot("reordenar capítulos desde integración");
+    setChapters(orderedChapters.map((c, i) => ({ ...c, number: i + 1 })));
+    markDirty();
+    pushToast("Orden de capítulos guardado en la novela.", "success", {
+      label: "Deshacer",
+      onAction: handleUndo,
+    });
+  };
+
   const handleDeleteChapter = (id: string) => {
     const target = chapters.find((c) => c.id === id);
     if (!target || chapters.length <= 1) return;
@@ -573,12 +607,61 @@ export function NovelWriterApp() {
         });
         markDirty();
         setConfirmState(null);
-        pushToast(`Capítulo eliminado.`, "warning", {
+        pushToast("Capítulo eliminado.", "warning", {
           label: "Deshacer",
           onAction: handleUndo,
         });
       },
     });
+  };
+
+  const handleImportNovelAsNew = async (
+    importedTitle: string,
+    importedChapters: ChapterItem[]
+  ) => {
+    await saveCurrentNovelNow();
+    const res = await fetch("/api/novels", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        title: importedTitle,
+        premise: "",
+        setting_guatemala: settingGuatemala,
+        chapters_json: importedChapters,
+      }),
+    });
+    if (!res.ok) {
+      pushToast("No se pudo crear la novela con los capítulos cargados.", "error");
+      return;
+    }
+    const data = (await res.json()) as { novel: NovelRecord };
+    hydrateNovel(data.novel);
+    await fetchNovelsList();
+    pushToast(
+      `Novela «${importedTitle}» cargada en ${importedChapters.length} capítulo(s) separados.`,
+      "success"
+    );
+  };
+
+  const handleReplaceCurrentChapters = (
+    importedTitle: string,
+    importedChapters: ChapterItem[]
+  ) => {
+    pushUndoSnapshot("cargar novela completa en capítulos");
+    if (importedTitle.trim()) {
+      setTitle(importedTitle.trim());
+    }
+    setChapters(importedChapters);
+    setActiveChapterId(importedChapters[0]?.id ?? null);
+    markDirty();
+    pushToast(
+      `Se cargaron ${importedChapters.length} capítulo(s) por separado.`,
+      "success",
+      {
+        label: "Deshacer",
+        onAction: handleUndo,
+      }
+    );
   };
 
   const handleRunNarratologist = async (
@@ -608,6 +691,7 @@ export function NovelWriterApp() {
           storyBible,
           instruction,
           targetCharacterName: targetCharacter,
+          authorInterests,
         }),
       });
 
@@ -623,7 +707,13 @@ export function NovelWriterApp() {
       }
 
       setNarratologistResult(data);
-      setStudioTab("escribir");
+      if (effectiveTask === "suggest_themes") {
+        setStudioTab("temas");
+      } else if (effectiveTask === "build_editorial_plan") {
+        setStudioTab("plan");
+      } else {
+        setStudioTab("parrafos");
+      }
 
       if (data.updatedStructural) {
         pushUndoSnapshot("actualización estructural del narratólogo");
@@ -650,6 +740,135 @@ export function NovelWriterApp() {
     } finally {
       setBusyNarratologist(false);
     }
+  };
+
+  const handleAdoptTheme = (suggestion: ThemePlotSuggestion) => {
+    pushUndoSnapshot(`elegir trama «${suggestion.title}»`);
+    setTitle(suggestion.title);
+    setPremise(suggestion.premise);
+    setStoryBible((prev) => ({
+      ...prev,
+      structural: {
+        ...prev.structural,
+        controllingIdea: suggestion.controllingIdea,
+        structureModel: suggestion.framework,
+      },
+      lossMap: [
+        {
+          id: makeClientId("loss"),
+          character: "Protagonista",
+          loss: suggestion.lossMap,
+          cost: "Costo central de la trama",
+        },
+      ],
+      witnessObjects: suggestion.witnessObject
+        ? [suggestion.witnessObject]
+        : prev.witnessObjects,
+      debts: suggestion.witnessObject
+        ? [
+            {
+              id: makeClientId("debt"),
+              promise: `Cobro narrativo del objeto testigo: ${suggestion.witnessObject}`,
+              plantedIn: "Capítulo 1",
+              status: "open",
+            },
+          ]
+        : prev.debts,
+    }));
+    markDirty();
+    setStudioTab("plan");
+    pushToast(
+      `Trama «${suggestion.title}» adoptada. Ahora diseña el plan editorial.`,
+      "success",
+      { label: "Deshacer", onAction: handleUndo }
+    );
+  };
+
+  const handleApplyEditorialPlan = (plan: EditorialPlanProposal) => {
+    pushUndoSnapshot("aplicar plan editorial y escaleta de capítulos");
+    const now = new Date().toISOString();
+    const nextChapters: ChapterItem[] =
+      plan.chapterOutline && plan.chapterOutline.length > 0
+        ? plan.chapterOutline.map((ch, idx) => ({
+            id: makeClientId("cap"),
+            number: idx + 1,
+            title: ch.title || `Capítulo ${idx + 1}`,
+            summary: `${ch.summary}${ch.manualFocus ? ` [Manual v1.9: ${ch.manualFocus}]` : ""}`,
+            content: "",
+            updatedAt: now,
+          }))
+        : chapters;
+
+    setChapters(nextChapters);
+    setActiveChapterId(nextChapters[0]?.id ?? null);
+    if (plan.narrativeVoice) {
+      void handleChangeVoice(plan.narrativeVoice);
+    }
+    setStoryBible((prev) => ({
+      ...prev,
+      structural: {
+        ...prev.structural,
+        controllingIdea: plan.controllingIdea || prev.structural.controllingIdea,
+        structureModel: plan.structureModel || prev.structural.structureModel,
+        actSetup: plan.actSetup || prev.structural.actSetup,
+        actConfrontation:
+          plan.actConfrontation || prev.structural.actConfrontation,
+        actResolution: plan.actResolution || prev.structural.actResolution,
+      },
+      characters: plan.protagonistArc?.name
+        ? [
+            {
+              id: makeClientId("char"),
+              name: plan.protagonistArc.name,
+              role: plan.protagonistArc.role || "Protagonista",
+              arcType: "Transformative",
+              framework: plan.structureModel || "McKee / Truby",
+              want: plan.protagonistArc.want || "",
+              need: plan.protagonistArc.need || "",
+              ghostWound: plan.protagonistArc.ghostWound || "",
+              lieBelieved: plan.protagonistArc.lieBelieved || "",
+              ordinaryWorld: plan.actSetup || "",
+              catalyst: "",
+              midpointShift: "",
+              darkNight: "",
+              transformation: plan.actResolution || "",
+            },
+          ]
+        : prev.characters,
+    }));
+    markDirty();
+    setNarratologistResult(null);
+    setStudioTab("parrafos");
+    pushToast(
+      `Plan editorial aplicado (${nextChapters.length} capítulos creados). Empieza a escribir párrafo por párrafo.`,
+      "success",
+      { label: "Deshacer", onAction: handleUndo }
+    );
+  };
+
+  const handleInsertParagraphOption = (text: string, label: string) => {
+    if (!activeChapter) {
+      handleAddChapter("Capítulo 1. Inicio", text);
+      return;
+    }
+    pushUndoSnapshot(`insertar párrafo (${label})`);
+    const separator = activeChapter.content.trim() ? "\n\n" : "";
+    const nextContent = `${activeChapter.content.trimEnd()}${separator}${text.trim()}`;
+    setChapters((prev) =>
+      prev.map((ch) =>
+        ch.id === activeChapter.id
+          ? { ...ch, content: nextContent, updatedAt: new Date().toISOString() }
+          : ch
+      )
+    );
+    setInstruction("");
+    setNarratologistResult(null);
+    markDirty();
+    pushToast(
+      "Párrafo insertado. Ya puedes pedir 3 opciones para el siguiente párrafo.",
+      "success",
+      { label: "Deshacer", onAction: handleUndo }
+    );
   };
 
   const handleInsertProseAppend = (prose: string) => {
@@ -877,11 +1096,13 @@ export function NovelWriterApp() {
       title.trim() || "Novela sin título",
       premise.trim() ? `\nPremisa: ${premise.trim()}` : "",
       "",
-      ...chapters.map(
-        (ch) => `${ch.title}\n\n${ch.content.trim()}\n`
-      ),
+      ...chapters.map((ch) => `${ch.title}\n\n${ch.content.trim()}\n`),
     ].join("\n");
-    downloadBlob(body, `${sanitizeFilename(title)}.txt`, "text/plain;charset=utf-8");
+    downloadBlob(
+      body,
+      `${sanitizeFilename(title)}.txt`,
+      "text/plain;charset=utf-8"
+    );
     pushToast("Archivo .txt descargado.", "success");
   };
 
@@ -890,9 +1111,7 @@ export function NovelWriterApp() {
       `# ${title.trim() || "Novela sin título"}`,
       premise.trim() ? `\n> ${premise.trim()}` : "",
       "",
-      ...chapters.map(
-        (ch) => `## ${ch.title}\n\n${ch.content.trim()}\n`
-      ),
+      ...chapters.map((ch) => `## ${ch.title}\n\n${ch.content.trim()}\n`),
     ].join("\n");
     downloadBlob(
       body,
@@ -905,7 +1124,7 @@ export function NovelWriterApp() {
   const handleExportJson = () => {
     const payload = {
       exportedAt: new Date().toISOString(),
-      app: "Escritor de novelas · Narratólogo + Manual de estilo v1.8",
+      app: "Escritor de novelas · Narratólogo + Manual de estilo v1.9",
       title,
       premise,
       setting_guatemala: settingGuatemala,
@@ -1004,19 +1223,22 @@ export function NovelWriterApp() {
           }}
           onAddChapter={() => handleAddChapter()}
           onDeleteChapter={handleDeleteChapter}
+          onMoveChapter={handleMoveChapter}
           onUpdateChapter={handleUpdateChapter}
+          onOpenImportNovel={() => setImportNovelModalOpen(true)}
+          onOpenIntegrateNovel={() => setIntegrateNovelModalOpen(true)}
           onUndo={handleUndo}
           onRedo={handleRedo}
           onQuickWriteScene={() => {
-            setStudioTab("escribir");
-            void handleRunNarratologist("write_scene");
+            setStudioTab("parrafos");
+            void handleRunNarratologist("write_paragraph_options");
           }}
           onQuickContinue={() => {
-            setStudioTab("escribir");
-            void handleRunNarratologist("continue_chapter");
+            setStudioTab("plan");
+            void handleRunNarratologist("build_editorial_plan");
           }}
           onQuickRewriteSjuzhet={() => {
-            setStudioTab("escribir");
+            setStudioTab("parrafos");
             void handleRunNarratologist("rewrite_sjuzhet");
           }}
         />
@@ -1024,8 +1246,11 @@ export function NovelWriterApp() {
         <NarratologistStudio
           activeTab={studioTab}
           onChangeTab={setStudioTab}
-          task={task}
-          onChangeTask={setTask}
+          novelTitle={title}
+          premise={premise}
+          activeChapter={activeChapter}
+          authorInterests={authorInterests}
+          onChangeAuthorInterests={setAuthorInterests}
           framework={framework}
           onChangeFramework={setFramework}
           voice={voice}
@@ -1037,11 +1262,11 @@ export function NovelWriterApp() {
           storyBible={storyBible}
           versions={versions}
           onRunTask={handleRunNarratologist}
+          onAdoptTheme={handleAdoptTheme}
+          onApplyEditorialPlan={handleApplyEditorialPlan}
+          onInsertParagraphOption={handleInsertParagraphOption}
           onInsertProseAppend={handleInsertProseAppend}
           onReplaceChapterProse={handleReplaceChapterProse}
-          onCreateChapterFromProse={(chTitle, prose) =>
-            handleAddChapter(chTitle, prose)
-          }
           onCopyText={handleCopyText}
           onUpdateStoryBible={handleUpdateStoryBible}
           onRestoreVersion={handleRestoreVersion}
@@ -1060,7 +1285,48 @@ export function NovelWriterApp() {
         onCreateNovel={handleCreateNovel}
         onDeleteNovel={handleDeleteNovel}
         onImportBackup={handleImportBackup}
+        onOpenImportFullNovel={() => setImportNovelModalOpen(true)}
         onClose={() => setNovelsModalOpen(false)}
+      />
+
+      <ImportNovelModal
+        open={importNovelModalOpen}
+        currentNovelTitle={title}
+        onImportAsNewNovel={(t, chs) => {
+          void handleImportNovelAsNew(t, chs);
+        }}
+        onReplaceCurrentChapters={handleReplaceCurrentChapters}
+        onClose={() => setImportNovelModalOpen(false)}
+      />
+
+      <IntegrateNovelModal
+        open={integrateNovelModalOpen}
+        title={title}
+        premise={premise}
+        chapters={chapters}
+        onCopyIntegrated={(txt) => void handleCopyText(txt)}
+        onDownloadIntegratedTxt={(txt) => {
+          downloadBlob(
+            txt,
+            `${sanitizeFilename(title)}-integrada.txt`,
+            "text/plain;charset=utf-8"
+          );
+          pushToast("Novela integrada (.txt) descargada.", "success");
+        }}
+        onDownloadIntegratedMd={(md) => {
+          downloadBlob(
+            md,
+            `${sanitizeFilename(title)}-integrada.md`,
+            "text/markdown;charset=utf-8"
+          );
+          pushToast("Novela integrada (.md) descargada.", "success");
+        }}
+        onExportIntegratedPdf={(orderedChapters) => {
+          exportNovelToVectorPdf(title, premise, orderedChapters, user?.name);
+          pushToast("PDF vectorial de la novela integrada generado.", "success");
+        }}
+        onSaveChapterOrder={handleSaveChapterOrder}
+        onClose={() => setIntegrateNovelModalOpen(false)}
       />
 
       <ManualModal

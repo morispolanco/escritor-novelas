@@ -3,6 +3,18 @@ export type NarrativeVoice =
   | "primera_contenida"
   | "cronica_memoria";
 
+export type NarratologistTask =
+  | "suggest_themes"
+  | "build_editorial_plan"
+  | "write_paragraph_options"
+  | "write_chapter"
+  | "write_scene"
+  | "continue_chapter"
+  | "rewrite_sjuzhet"
+  | "analyze_structure"
+  | "evaluate_character"
+  | "consult";
+
 export type TheoreticalFrameworkId =
   | "mckee_egri"
   | "todorov"
@@ -12,15 +24,6 @@ export type TheoreticalFrameworkId =
   | "barthes"
   | "kishotenketsu"
   | "truby";
-
-export type NarratologistTask =
-  | "write_chapter"
-  | "write_scene"
-  | "continue_chapter"
-  | "rewrite_sjuzhet"
-  | "analyze_structure"
-  | "evaluate_character"
-  | "consult";
 
 export interface ChapterItem {
   id: string;
@@ -35,16 +38,21 @@ export interface NarrativeDebt {
   id: string;
   promise: string;
   plantedIn: string;
-  payoffTarget: string;
   status: "open" | "paid";
+  payoffNote?: string;
+  payoffTarget?: string;
 }
 
 export interface LossMapItem {
   id: string;
-  whatIsLost: string;
-  whoKnows: string;
-  whenKnown: string;
-  effect: string;
+  character?: string;
+  loss?: string;
+  whatIsLost?: string;
+  cost?: string;
+  stakes?: string;
+  whoKnows?: string;
+  whenKnown?: string;
+  effect?: string;
 }
 
 export interface StructuralAnalysis {
@@ -64,7 +72,7 @@ export interface CharacterArc {
   name: string;
   role: string;
   arcType: "Transformative" | "Steadfast" | "Flat" | "Tragic" | "Comedic";
-  arcTypeLabel: string;
+  arcTypeLabel?: string;
   framework: string;
   want: string;
   need: string;
@@ -145,6 +153,55 @@ export interface StyleAuditFinding {
   suggestion?: string;
 }
 
+export interface ThemePlotSuggestion {
+  id: string;
+  title: string;
+  theme: string;
+  premise: string;
+  controllingIdea: string;
+  lossMap: string;
+  witnessObject: string;
+  framework: string;
+  manualBacking: string;
+  whyItFitsAuthor: string;
+}
+
+export interface EditorialPlanProposal {
+  controllingIdea: string;
+  structureModel: string;
+  narrativeVoice: NarrativeVoice;
+  styleGuidelines: string[];
+  guatemalaPolicy: string;
+  mentorAuthors: string[];
+  emotionalBudget: string;
+  actSetup: string;
+  actConfrontation: string;
+  actResolution: string;
+  protagonistArc: {
+    name: string;
+    role: string;
+    want: string;
+    need: string;
+    ghostWound: string;
+    lieBelieved: string;
+  };
+  chapterOutline: {
+    number: number;
+    title: string;
+    summary: string;
+    manualFocus: string;
+  }[];
+}
+
+export interface ParagraphOption {
+  id: string;
+  label: string;
+  text: string;
+  manualRules: string[];
+  manualBacking: string;
+  narratologicalRole: string;
+}
+
 export interface NarratologistResponse {
   source: "openrouter" | "local";
   model: string;
@@ -159,6 +216,9 @@ export interface NarratologistResponse {
   styleAudit: StyleAuditFinding[];
   updatedStructural?: Partial<StructuralAnalysis>;
   suggestedCharacter?: Partial<CharacterArc>;
+  themeSuggestions?: ThemePlotSuggestion[];
+  editorialPlan?: EditorialPlanProposal;
+  paragraphOptions?: ParagraphOption[];
 }
 
 export interface UndoSnapshot {
@@ -185,36 +245,44 @@ export const AI_MODELS = [
     shortLabel: "Nemotron 3.5",
   },
   {
-    id: "google/gemma-4-31b-it:free",
-    label: "Gemma 4 31B (gratuito)",
-    shortLabel: "Gemma 4 31B",
+    id: "openai/gpt-oss-120b:free",
+    label: "GPT-OSS 120B (gratuito)",
+    shortLabel: "GPT-OSS 120B",
   },
   {
-    id: "upstage/solar-mini-4-5",
-    label: "Solar Mini 4.5",
-    shortLabel: "Solar Mini 4.5",
+    id: "qwen/qwen3-next-80b-a3b-instruct:free",
+    label: "Qwen3 Next 80B (gratuito)",
+    shortLabel: "Qwen3 80B",
+  },
+  {
+    id: "meta-llama/llama-3.3-70b-instruct:free",
+    label: "Llama 3.3 70B (gratuito)",
+    shortLabel: "Llama 3.3 70B",
   },
 ] as const;
 
 export const NARRATIVE_VOICES: {
   id: NarrativeVoice;
   label: string;
-  hint: string;
+  description: string;
 }[] = [
   {
     id: "tercera_estrecha",
     label: "Tercera persona estrecha",
-    hint: "Focalización interna fija (Genette); pegada a la percepción del personaje sin omnisciencia sentenciosa.",
+    description:
+      "Focalización interna (Genette); solo lo que el personaje percibe, sin adjetivos emocionales.",
   },
   {
     id: "primera_contenida",
     label: "Primera persona contenida",
-    hint: "Narrador homodiegético sobrio que registra hechos y omite el comentario emocional explícito.",
+    description:
+      "Testimonio sobrio sin autocompasión ni explicaciones psicológicas (Sábato / Cap. 12).",
   },
   {
     id: "cronica_memoria",
     label: "Crónica o memoria literaria",
-    hint: "Cadencia reflexiva y precisa, con distancia temporal, rigor léxico y detalle verificable.",
+    description:
+      "Distancia serena, precisión documental (Borges) y el silencio del narrador.",
   },
 ];
 
@@ -223,53 +291,73 @@ export const THEORETICAL_FRAMEWORKS: {
   label: string;
   short: string;
   focus: string;
+  summary: string;
 }[] = [
   {
     id: "mckee_egri",
-    label: "McKee y Egri (Idea controladora y premisa)",
+    label: "McKee / Egri (Idea controladora y premisa)",
     short: "McKee / Egri",
-    focus: "Idea controladora, premisa moral, carga de valor por escena y giro de expectativa.",
+    focus: "cambio de carga de valor y premisa moral",
+    summary:
+      "Qué argumenta la historia sobre la experiencia humana y cómo cambia la carga de valor en cada escena.",
   },
   {
     id: "todorov",
-    label: "Todorov (Equilibrio y ruptura)",
+    label: "Todorov (Equilibrio → Ruptura → Nuevo equilibrio)",
     short: "Todorov",
-    focus: "Equilibrio inicial, fuerza disruptiva, reconocimiento, reparación y nuevo equilibrio.",
-  },
-  {
-    id: "vogler_campbell",
-    label: "Vogler y Campbell (Viaje del héroe)",
-    short: "Vogler / Campbell",
-    focus: "Mundo ordinario, llamado, umbral, pruebas, cueva profunda, odisea y retorno con elixir.",
+    focus: "ruptura del equilibrio y nueva estabilidad",
+    summary:
+      "Estructura en cinco fases basada en la perturbación del orden y su reparación irreversible.",
   },
   {
     id: "genette",
-    label: "Genette (Voz, focalización y tiempo)",
+    label: "Genette (Voz, focalización y orden temporal)",
     short: "Genette",
-    focus: "Orden temporal (analepsis/prolepsis), duración (escena vs. sumario), modo y focalización.",
+    focus: "focalización, orden y duración del sjuzhet",
+    summary:
+      "Control preciso del sjuzhet: analepsis, prolepsis, duración, frecuencia y distancia narrativa.",
   },
   {
-    id: "propp",
-    label: "Propp (Morfología de funciones)",
-    short: "Propp",
-    focus: "Esferas de acción (Donante, Auxiliar, Antagonista, Mandatario) y funciones narrativas.",
+    id: "vogler_campbell",
+    label: "Vogler / Campbell (Viaje del héroe)",
+    short: "Vogler / Campbell",
+    focus: "umbrales, pruebas y transformación del héroe",
+    summary:
+      "Mundo ordinario, llamada, umbral, pruebas, caverna profunda, prueba suprema y regreso con elixir.",
+  },
+  {
+    id: "truby",
+    label: "Truby (Argumento moral y deseo vs. necesidad)",
+    short: "Truby",
+    focus: "argumento moral, debilidad y necesidad",
+    summary:
+      "Debilidad psicológica y moral, deseo externo, oponente de valor equivalente y autorrevelación.",
   },
   {
     id: "barthes",
     label: "Barthes (Cinco códigos semióticos)",
     short: "Barthes",
-    focus: "Código hermenéutico (enigmas), proairético (acciones), sémico, simbólico y cultural.",
+    focus: "códigos hermenéutico y proairético",
+    summary:
+      "Código hermenéutico (enigmas), proairético (acciones), sémico, simbólico y cultural.",
+  },
+  {
+    id: "propp",
+    label: "Propp (Morfología y funciones narrativas)",
+    short: "Propp",
+    focus: "funciones narrativas y roles estructurales",
+    summary:
+      "Roles estructurales (Donante, Auxiliar, Antagonista, Mandatario) y secuencia de funciones.",
   },
   {
     id: "kishotenketsu",
-    label: "Kishōtenketsu (Estructura en cuatro tiempos)",
+    label: "Kishōtenketsu (Cuatro movimientos sin choque binario)",
     short: "Kishōtenketsu",
-    focus: "Introducción (ki), desarrollo (shō), giro lateral sin conflicto frontal (ten) y reconciliación (ketsu).",
-  },
-  {
-    id: "truby",
-    label: "Truby (Argumento moral y necesidad)",
-    short: "Truby",
-    focus: "Debilidad moral, deseo externo frente a necesidad interna, oponente espejo y autorrevelación.",
+    focus: "giro inesperado (ten) y reconciliación (ketsu)",
+    summary:
+      "Introducción (ki), desarrollo (shō), giro inesperado (ten) y reconciliación (ketsu).",
   },
 ];
+
+export const DEFAULT_AUTHOR_PROFILE =
+  "Humanismo hispano, filosofía realista y pragmatista, vida y memoria en Guatemala (La Antigua, la capital, imprentas, archivos, universidades y familias), tensión entre tradición y tecnología/IA, dilemas morales concretos sin sermón ni sentimentalismo.";

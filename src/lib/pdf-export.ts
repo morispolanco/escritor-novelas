@@ -56,7 +56,7 @@ export function exportNovelToVectorPdf(
   doc.setFontSize(10.5);
   const metaParts = [
     authorName ? `Autor: ${authorName}` : null,
-    "Escritor de novelas · Narratólogo + Manual de estilo de Moris Polanco (v1.8)",
+    "Escritor de novelas · Narratólogo + Manual de estilo de Moris Polanco (v1.9)",
   ].filter(Boolean);
   doc.text(metaParts.join(" — "), MARGIN, y);
   y += 14;

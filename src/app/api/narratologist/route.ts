@@ -11,6 +11,9 @@ import {
 } from "@/types/editorial";
 
 const VALID_TASKS = new Set<NarratologistTask>([
+  "suggest_themes",
+  "build_editorial_plan",
+  "write_paragraph_options",
   "write_chapter",
   "write_scene",
   "continue_chapter",
@@ -59,10 +62,13 @@ export async function POST(request: Request) {
       storyBible?: StoryBible;
       instruction?: string;
       targetCharacterName?: string;
+      authorInterests?: string;
     };
 
     const task: NarratologistTask =
-      body.task && VALID_TASKS.has(body.task) ? body.task : "write_scene";
+      body.task && VALID_TASKS.has(body.task)
+        ? body.task
+        : "write_paragraph_options";
     const framework: TheoreticalFrameworkId =
       body.framework && VALID_FRAMEWORKS.has(body.framework)
         ? body.framework
@@ -85,7 +91,9 @@ export async function POST(request: Request) {
         novelTitle: (body.novelTitle ?? "Sin título").trim(),
         premise: (body.premise ?? "").trim(),
         controllingIdea: (body.controllingIdea ?? "").trim(),
-        structureModel: (body.structureModel ?? "Tres actos (McKee / Todorov)").trim(),
+        structureModel: (
+          body.structureModel ?? "Tres actos (McKee / Todorov)"
+        ).trim(),
         chapters: Array.isArray(body.chapters) ? body.chapters : [],
         activeChapter: body.activeChapter ?? null,
         storyBible: body.storyBible ?? {
@@ -107,6 +115,7 @@ export async function POST(request: Request) {
         },
         instruction: (body.instruction ?? "").trim(),
         targetCharacterName: body.targetCharacterName,
+        authorInterests: (body.authorInterests ?? "").trim(),
       },
       model
     );
