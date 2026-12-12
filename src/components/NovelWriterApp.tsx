@@ -23,6 +23,7 @@ import { countChaptersWords, sanitizeFilename } from "@/lib/text-utils";
 import {
   AI_MODELS,
   DEFAULT_AUTHOR_PROFILE,
+  NOVEL_GENRES,
   type ChapterItem,
   type EditorialPlanProposal,
   type ThemePlotSuggestion,
@@ -60,6 +61,17 @@ const EMPTY_STORY_BIBLE: StoryBible = {
   witnessObjects: [],
 };
 
+interface NarratologistOverrides {
+  novelTitle?: string;
+  premise?: string;
+  genre?: string;
+  chapters?: ChapterItem[];
+  activeChapter?: ChapterItem | null;
+  storyBible?: StoryBible;
+  instruction?: string;
+  voice?: NarrativeVoice;
+}
+
 function makeClientId(prefix: string): string {
   return `${prefix}_${Date.now().toString(36)}_${Math.random()
     .toString(36)
@@ -87,6 +99,7 @@ export function NovelWriterApp() {
   const [currentNovelId, setCurrentNovelId] = useState<string | null>(null);
   const [title, setTitle] = useState("");
   const [premise, setPremise] = useState("");
+  const [genre, setGenre] = useState<string>(NOVEL_GENRES[0]);
   const [settingGuatemala, setSettingGuatemala] = useState(true);
   const [chapters, setChapters] = useState<ChapterItem[]>([]);
   const [activeChapterId, setActiveChapterId] = useState<string | null>(null);
@@ -101,7 +114,7 @@ export function NovelWriterApp() {
 
   // Estado del estudio narratológico
   const [studioTab, setStudioTab] = useState<StudioTab>("temas");
-  const [task, setTask] = useState<NarratologistTask>("write_paragraph_options");
+  const [task, setTask] = useState<NarratologistTask>("suggest_themes");
   const [authorInterests, setAuthorInterests] = useState<string>(
     DEFAULT_AUTHOR_PROFILE
   );
@@ -109,6 +122,7 @@ export function NovelWriterApp() {
     useState<TheoreticalFrameworkId>("mckee_egri");
   const [voice, setVoice] = useState<NarrativeVoice>("tercera_estrecha");
   const [instruction, setInstruction] = useState("");
+  const [autoNextParagraph, setAutoNextParagraph] = useState(true);
   const [busyNarratologist, setBusyNarratologist] = useState(false);
   const [narratologistResult, setNarratologistResult] =
     useState<NarratologistResponse | null>(null);
@@ -666,10 +680,24 @@ export function NovelWriterApp() {
 
   const handleRunNarratologist = async (
     overrideTask?: NarratologistTask,
-    targetCharacter?: string
+    targetCharacter?: string,
+    overrides?: NarratologistOverrides
   ) => {
     const effectiveTask = overrideTask ?? task;
     if (overrideTask) setTask(overrideTask);
+
+    const effTitle = overrides?.novelTitle ?? title;
+    const effPremise = overrides?.premise ?? premise;
+    const effGenre = overrides?.genre ?? genre;
+    const effChapters = overrides?.chapters ?? chapters;
+    const effActiveChapter =
+      overrides?.activeChapter !== undefined
+        ? overrides.activeChapter
+        : activeChapter;
+    const effBible = overrides?.storyBible ?? storyBible;
+    const effInstruction =
+      overrides?.instruction !== undefined ? overrides.instruction : instruction;
+    const effVoice = overrides?.voice ?? voice;
 
     setBusyNarratologist(true);
     try {
@@ -679,17 +707,18 @@ export function NovelWriterApp() {
         body: JSON.stringify({
           task: effectiveTask,
           framework,
-          voice,
+          voice: effVoice,
           model: selectedModel,
           settingGuatemala,
-          novelTitle: title,
-          premise,
-          controllingIdea: storyBible.structural.controllingIdea,
-          structureModel: storyBible.structural.structureModel,
-          chapters,
-          activeChapter,
-          storyBible,
-          instruction,
+          genre: effGenre,
+          novelTitle: effTitle,
+          premise: effPremise,
+          controllingIdea: effBible.structural.controllingIdea,
+          structureModel: effBible.structural.structureModel,
+          chapters: effChapters,
+          activeChapter: effActiveChapter,
+          storyBible: effBible,
+          instruction: effInstruction,
           targetCharacterName: targetCharacter,
           authorInterests,
         }),
@@ -744,12 +773,10 @@ export function NovelWriterApp() {
 
   const handleAdoptTheme = (suggestion: ThemePlotSuggestion) => {
     pushUndoSnapshot(`elegir trama «${suggestion.title}»`);
-    setTitle(suggestion.title);
-    setPremise(suggestion.premise);
-    setStoryBible((prev) => ({
-      ...prev,
+    const nextBible: StoryBible = {
+      ...storyBible,
       structural: {
-        ...prev.structural,
+        ...storyBible.structural,
         controllingIdea: suggestion.controllingIdea,
         structureModel: suggestion.framework,
       },
@@ -763,7 +790,7 @@ export function NovelWriterApp() {
       ],
       witnessObjects: suggestion.witnessObject
         ? [suggestion.witnessObject]
-        : prev.witnessObjects,
+        : storyBible.witnessObjects,
       debts: suggestion.witnessObject
         ? [
             {
@@ -773,15 +800,25 @@ export function NovelWriterApp() {
               status: "open",
             },
           ]
-        : prev.debts,
-    }));
+        : storyBible.debts,
+    };
+
+    setTitle(suggestion.title);
+    setPremise(suggestion.premise);
+    setStoryBible(nextBible);
     markDirty();
     setStudioTab("plan");
     pushToast(
-      `Trama «${suggestion.title}» adoptada. Ahora diseña el plan editorial.`,
-      "success",
-      { label: "Deshacer", onAction: handleUndo }
+      `Trama «${suggestion.title}» elegida. Generando plan editorial editable…`,
+      "info"
     );
+
+    void handleRunNarratologist("build_editorial_plan", undefined, {
+      novelTitle: suggestion.title,
+      premise: suggestion.premise,
+      storyBible: nextBible,
+      genre,
+    });
   };
 
   const handleApplyEditorialPlan = (plan: EditorialPlanProposal) => {
@@ -799,21 +836,18 @@ export function NovelWriterApp() {
           }))
         : chapters;
 
-    setChapters(nextChapters);
-    setActiveChapterId(nextChapters[0]?.id ?? null);
-    if (plan.narrativeVoice) {
-      void handleChangeVoice(plan.narrativeVoice);
-    }
-    setStoryBible((prev) => ({
-      ...prev,
+    const nextBible: StoryBible = {
+      ...storyBible,
       structural: {
-        ...prev.structural,
-        controllingIdea: plan.controllingIdea || prev.structural.controllingIdea,
-        structureModel: plan.structureModel || prev.structural.structureModel,
-        actSetup: plan.actSetup || prev.structural.actSetup,
+        ...storyBible.structural,
+        controllingIdea:
+          plan.controllingIdea || storyBible.structural.controllingIdea,
+        structureModel:
+          plan.structureModel || storyBible.structural.structureModel,
+        actSetup: plan.actSetup || storyBible.structural.actSetup,
         actConfrontation:
-          plan.actConfrontation || prev.structural.actConfrontation,
-        actResolution: plan.actResolution || prev.structural.actResolution,
+          plan.actConfrontation || storyBible.structural.actConfrontation,
+        actResolution: plan.actResolution || storyBible.structural.actResolution,
       },
       characters: plan.protagonistArc?.name
         ? [
@@ -834,16 +868,33 @@ export function NovelWriterApp() {
               transformation: plan.actResolution || "",
             },
           ]
-        : prev.characters,
-    }));
+        : storyBible.characters,
+    };
+
+    const nextVoice = plan.narrativeVoice || voice;
+    setChapters(nextChapters);
+    setActiveChapterId(nextChapters[0]?.id ?? null);
+    if (plan.narrativeVoice) {
+      void handleChangeVoice(plan.narrativeVoice);
+    }
+    setStoryBible(nextBible);
+    setInstruction("");
     markDirty();
     setNarratologistResult(null);
     setStudioTab("parrafos");
     pushToast(
-      `Plan editorial aplicado (${nextChapters.length} capítulos creados). Empieza a escribir párrafo por párrafo.`,
+      `Plan aplicado (${nextChapters.length} capítulos). Preparando 3 sugerencias para el párrafo 1…`,
       "success",
       { label: "Deshacer", onAction: handleUndo }
     );
+
+    void handleRunNarratologist("write_paragraph_options", undefined, {
+      chapters: nextChapters,
+      activeChapter: nextChapters[0] ?? null,
+      storyBible: nextBible,
+      voice: nextVoice,
+      instruction: "",
+    });
   };
 
   const handleInsertParagraphOption = (text: string, label: string) => {
@@ -854,21 +905,38 @@ export function NovelWriterApp() {
     pushUndoSnapshot(`insertar párrafo (${label})`);
     const separator = activeChapter.content.trim() ? "\n\n" : "";
     const nextContent = `${activeChapter.content.trimEnd()}${separator}${text.trim()}`;
-    setChapters((prev) =>
-      prev.map((ch) =>
-        ch.id === activeChapter.id
-          ? { ...ch, content: nextContent, updatedAt: new Date().toISOString() }
-          : ch
-      )
+    const updatedChapter: ChapterItem = {
+      ...activeChapter,
+      content: nextContent,
+      updatedAt: new Date().toISOString(),
+    };
+    const nextChapters = chapters.map((ch) =>
+      ch.id === activeChapter.id ? updatedChapter : ch
     );
+
+    setChapters(nextChapters);
     setInstruction("");
     setNarratologistResult(null);
     markDirty();
-    pushToast(
-      "Párrafo insertado. Ya puedes pedir 3 opciones para el siguiente párrafo.",
-      "success",
-      { label: "Deshacer", onAction: handleUndo }
-    );
+
+    if (autoNextParagraph) {
+      pushToast(
+        "Párrafo insertado. Preparando 3 opciones para el siguiente…",
+        "success",
+        { label: "Deshacer", onAction: handleUndo }
+      );
+      void handleRunNarratologist("write_paragraph_options", undefined, {
+        chapters: nextChapters,
+        activeChapter: updatedChapter,
+        instruction: "",
+      });
+    } else {
+      pushToast(
+        "Párrafo insertado. Cuando quieras, pide 3 opciones para el siguiente.",
+        "success",
+        { label: "Deshacer", onAction: handleUndo }
+      );
+    }
   };
 
   const handleInsertProseAppend = (prose: string) => {
@@ -1127,6 +1195,7 @@ export function NovelWriterApp() {
       app: "Escritor de novelas · Narratólogo + Manual de estilo v1.9",
       title,
       premise,
+      genre,
       setting_guatemala: settingGuatemala,
       chapters,
       story_bible: storyBible,
@@ -1248,6 +1317,8 @@ export function NovelWriterApp() {
           onChangeTab={setStudioTab}
           novelTitle={title}
           premise={premise}
+          genre={genre}
+          onChangeGenre={setGenre}
           activeChapter={activeChapter}
           authorInterests={authorInterests}
           onChangeAuthorInterests={setAuthorInterests}
@@ -1257,11 +1328,15 @@ export function NovelWriterApp() {
           onChangeVoice={handleChangeVoice}
           instruction={instruction}
           onChangeInstruction={setInstruction}
+          autoNextParagraph={autoNextParagraph}
+          onToggleAutoNextParagraph={setAutoNextParagraph}
           busy={busyNarratologist}
           result={narratologistResult}
           storyBible={storyBible}
           versions={versions}
-          onRunTask={handleRunNarratologist}
+          onRunTask={(overrideTask, targetCharacter) =>
+            void handleRunNarratologist(overrideTask, targetCharacter)
+          }
           onAdoptTheme={handleAdoptTheme}
           onApplyEditorialPlan={handleApplyEditorialPlan}
           onInsertParagraphOption={handleInsertParagraphOption}

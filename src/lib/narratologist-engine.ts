@@ -186,6 +186,7 @@ export interface NarratologistInput {
   instruction: string;
   targetCharacterName?: string;
   authorInterests?: string;
+  genre?: string;
 }
 
 export const auditProseWithManualV19 = auditProseWithManualV18;
@@ -212,27 +213,326 @@ export function runNarratologistLocally(
     : "Desde la ventana llegaba el ruido parejo del tráfico y el golpe seco de una puerta en el piso de abajo.";
 
   if (input.task === "suggest_themes") {
-    const seed = (input.authorInterests || input.instruction || "").trim();
-    const seedNote = seed
-      ? `Orientado por tus intereses («${seed.slice(0, 120)}»).`
-      : "Orientado a humanismo hispano, filosofía realista, vida en Guatemala y dilemas morales sin sermón.";
+    const genreLabel = (input.genre || "Novela literaria").trim();
+    const gLower = genreLabel.toLowerCase();
+
+    const genreSets: Record<string, typeof defaultThemes> = {};
+    const defaultThemes = [
+      {
+        id: "trama_1",
+        title: "La última prueba de galera",
+        theme: `${genreLabel} · Memoria, oficio del lenguaje y fidelidad frente al silencio`,
+        premise:
+          "Un tipógrafo retirado en La Antigua recibe el encargo de componer en plomo un folleto póstumo que contradice la versión oficial sobre la desaparición de su hermano hace treinta años.",
+        controllingIdea:
+          "La honradez con las palabras exige aceptar el costo real de nombrar lo que una familia prefirió callar (McKee).",
+        lossMap:
+          "El protagonista pierde la paz doméstica comprada con treinta años de silencio; su sobrina pierde la imagen intacta del padre.",
+        witnessObject:
+          "Un componedor de bronce con tres tipos de plomo gastados que ya no marcan bien la letra «r».",
+        framework: "Todorov (Ruptura del equilibrio) + Vargas Llosa (Dato escondido, Cap. 20.3)",
+        manualBacking:
+          "Cap. 2.1 (mapa de la pérdida), Cap. 3.3 («honradez»), Cap. 13.7 (objeto testigo) y Cap. 20.1 (Delibes: exactitud del oficio).",
+        whyItFitsAuthor:
+          "Cruza tu cercanía con la edición, el idioma y Guatemala con las convenciones de tensión del género elegido.",
+      },
+      {
+        id: "trama_2",
+        title: "El corrector invisible",
+        theme: `${genreLabel} · Verdad, tecnología y responsabilidad personal`,
+        premise:
+          "Un profesor de filosofía en la ciudad de Guatemala descubre que el sistema digital adoptado por su institución altera silenciosamente las citas de un archivo histórico decisivo.",
+        controllingIdea:
+          "Delegar el juicio moral en una comodidad técnica destruye la responsabilidad cuando más hace falta (Egri / Truby).",
+        lossMap:
+          "El profesor arriesga su cátedra y una amistad de veinte años; una alumna arriesga su futuro académico.",
+        witnessObject:
+          "Un ejemplar subrayado a lápiz con notas al margen en tinta verde que desmiente la copia digital.",
+        framework: "Truby (Argumento moral) + Borges (Ficción con rigor de documento, Cap. 20.6)",
+        manualBacking:
+          "Cap. 9 (disciplina de fuentes: «la firma es uno»), Cap. 12 (contención) y Cap. 20.6–20.7 (Borges y Pérez-Reverte).",
+        whyItFitsAuthor:
+          "Integra tu experiencia en filosofía, academia y ética de la IA en una trama sobria y verosímil.",
+      },
+      {
+        id: "trama_3",
+        title: "Los linderos del agua",
+        theme: `${genreLabel} · Herencia, justicia práctica y reconciliación sin sentimentalismo`,
+        premise:
+          "Dos hermanos que llevan diez años sin hablarse deben medir juntos, durante una semana de lluvia en Sacatepéquez, la finca heredada para decidir qué parte venden y cuál conservan.",
+        controllingIdea:
+          "La justicia en lo pequeño solo es posible cuando se renuncia a tener la última palabra sobre el agravio antiguo (McKee).",
+        lossMap:
+          "Ambos pierden la comodidad del rencor ordenado; el hermano mayor pierde el control sobre el relato familiar.",
+        witnessObject:
+          "Una cinta métrica de tela engrasada y el plano en papel mantequilla dejado por el padre.",
+        framework: "Kishōtenketsu + Genette (Focalización interna estrecha)",
+        manualBacking:
+          "Cap. 12.1–12.4 (contención y corte antes del clímax), E-23 (algo en las manos) y Cap. 4 / G-9 (voseo con tildes en diálogo).",
+        whyItFitsAuthor:
+          "Despliega tu oído para el diálogo guatemalteco natural y los dilemas éticos encarnados en acciones mínimas.",
+      },
+    ];
+
+    genreSets.historica = [
+      {
+        id: "hist_1",
+        title: "El impresor de la calle del Arco",
+        theme: "Novela histórica · Imprenta, censura y conciencia en la Santiago de los Caballeros del siglo XVIII",
+        premise:
+          "En los meses previos a los terremotos de Santa Marta (1773), un oficial de imprenta en Santiago de Guatemala recibe un pliego anónimo que compromete al oidor de la Audiencia y debe decidir si lo tira en secreto o lo destruye.",
+        controllingIdea:
+          "La verdad impresa sobrevive al derrumbe de los muros solo cuando alguien paga el precio de firmarla o imprimirla (McKee).",
+        lossMap:
+          "El impresor arriesga el taller heredado y la seguridad de su hija; la ciudad entera pierde su trazado.",
+        witnessObject:
+          "Una caja de tipos móviles de plomo envuelta en tela encerada para salvarla de la humedad.",
+        framework: "Todorov + Pérez-Reverte (Documentación invisible en acción, Cap. 20.7)",
+        manualBacking:
+          "Cap. 2.1 (mapa de la pérdida), Cap. 13.1 (detalle concreto de época), Cap. 20.1 (Delibes: precisión del oficio) y Cap. 20.7 (Pérez-Reverte).",
+        whyItFitsAuthor:
+          "Une tu conocimiento del humanismo hispano, la edición y la historia de La Antigua en una trama de alto pulso.",
+      },
+      {
+        id: "hist_2",
+        title: "Cartas desde el claustro roto",
+        theme: "Novela histórica · Universidad, ideas ilustradas y lealtad en la transición independentista",
+        premise:
+          "Un catedrático de filosofía de la Universidad de San Carlos en 1820 descubre que dos de sus mejores discípulos militan en bandos irreconciliables y que una carta suya servirá de prueba para encarcelar a uno de ellos.",
+        controllingIdea:
+          "Enseñar a pensar con libertad obliga a aceptar que los discípulos elijan caminos que hieren al maestro (Egri).",
+        lossMap:
+          "El catedrático pierde la ilusión de la neutralidad académica y el afecto de uno de sus alumnos.",
+        witnessObject:
+          "Un cuaderno de disputaciones en latín con márgenes anotados en español apresurado.",
+        framework: "Truby (Argumento moral) + Genette (Focalización interna)",
+        manualBacking:
+          "Cap. 3.3 («honradez»), Cap. 12 (contención sin discursos edificantes) y Cap. 19.1 (Cervantes: renuncia sobria).",
+        whyItFitsAuthor:
+          "Conecta directamente con tu vida universitaria, la historia de las ideas y el humanismo hispánico.",
+      },
+      {
+        id: "hist_3",
+        title: "El camino de los arrieros de noviembre",
+        theme: "Novela histórica · Frontera, memoria cívica y supervivencia en la Guatemala decimonónica",
+        premise:
+          "Un escribano de provincia debe trasladar a lomo de mula, desde Quetzaltenango hasta la capital en 1871, los libros de registro de tierras de tres pueblos antes de que una columna armada los incaute.",
+        controllingIdea:
+          "Sin memoria escrita de lo que pertenece a cada uno, la fuerza sustituye a la justicia (McKee).",
+        lossMap:
+          "El escribano arriesga su vida y la confianza de su familia; tres comunidades arriesgan perder su historia legal.",
+        witnessObject:
+          "Un libro foliado con pastas de badana mojada por la lluvia de la sierra.",
+        framework: "Vogler / Campbell (Viaje con pruebas) + Delibes (Exactitud léxica, Cap. 20.1)",
+        manualBacking:
+          "Cap. 4 (G-1–G-10 en redonda), E-23 (algo concreto en las manos) y Cap. 13.5 (ritmo de frase corta tras larga).",
+        whyItFitsAuthor:
+          "Combina rigor histórico guatemalteco, léxico preciso y tensión física sostenida.",
+      },
+    ];
+
+    genreSets.aventuras = [
+      {
+        id: "av_1",
+        title: "El mapa de la laguna ciega",
+        theme: "Novela de aventuras · Expedición, cartografía antigua y lealtad en Petén",
+        premise:
+          "Un bibliófilo guatemalteco y una topógrafa se internan en la selva del norte siguiendo un derrotero colonial incompleto para recuperar un archivo extraviado antes de que una cuadrilla saqueadora llegue al sitio.",
+        controllingIdea:
+          "El valor real no consiste en vencer a la selva, sino en no traicionar al compañero cuando escasean el agua y la salida (McKee).",
+        lossMap:
+          "Pierden el equipo y la certeza del mapa; el protagonista pierde su comodidad libresca.",
+        witnessObject:
+          "Una brújula de latón con el cristal rayado y una copia plegada de un croquis de 1790.",
+        framework: "Vogler / Campbell (Viaje del héroe) + Pérez-Reverte (Pulso de escena, Cap. 20.7)",
+        manualBacking:
+          "E-23 (acción física concreta), Cap. 13.1 (detalle sensorial verificable) y Cap. 20.7 (documentación invisible).",
+        whyItFitsAuthor:
+          "Cruza libros antiguos, geografía centroamericana y aventura clásica con código moral sobrio.",
+      },
+      {
+        id: "av_2",
+        title: "Barlovento en el golfo",
+        theme: "Novela de aventuras · Travesía marítima, contrabando y código de honor en el Caribe centroamericano",
+        premise:
+          "Un mecánico naval de Puerto Barrios acepta pilotar un viejo carguero costero hasta Belice para saldar una deuda ajena, pero a mitad de la tormenta descubre qué viaja realmente en la bodega.",
+        controllingIdea:
+          "Cumplir la palabra dada solo honra al hombre cuando sabe distinguir entre lealtad y complicidad (Truby).",
+        lossMap:
+          "Arriesga su embarcación y su libertad; el dueño del cargamento pierde el control de la travesía.",
+        witnessObject:
+          "Una llave inglesa marcada con iniciales y una carta náutica plastificada con dobleces blancos.",
+        framework: "Todorov + Vargas Llosa (Dato escondido, Cap. 20.3)",
+        manualBacking:
+          "Cap. 12.4 (corte antes del clímax), Cap. 13.4 (el cuerpo antes que el adjetivo) y Cap. 20.7 (diálogo cortante).",
+        whyItFitsAuthor:
+          "Respeta la tradición clásica de la novela de aventuras con economía verbal y tensión moral.",
+      },
+      {
+        id: "av_3",
+        title: "La ruta de los volcanes cerrados",
+        theme: "Novela de aventuras · Rescate en montaña, oficio y amistad puesta a prueba",
+        premise:
+          "Tras una erupción inesperada en el altiplano, un guía retirado y un periodista extranjero deben cruzar pasos clausurados para sacar a tres maestros atrapados en una aldea incomunicada.",
+        controllingIdea:
+          "En la intemperie se cae toda retórica: solo queda lo que uno sabe hacer con las manos y por quién vuelve atrás (McKee).",
+        lossMap:
+          "El guía pierde la jubilación tranquila; el periodista pierde su distancia de observador.",
+        witnessObject:
+          "Una linterna de dinamo y un pañuelo de algodón gris de ceniza.",
+        framework: "Propp (Funciones de prueba y auxilio) + Cap. 12–13 Manual v1.9",
+        manualBacking:
+          "Cap. 4 (español de Guatemala en redonda), E-22 (mundo indiferente) y E-13 (cero adjetivos grandilocuentes).",
+        whyItFitsAuthor:
+          "Pone en acción la sobriedad del oficio y el paisaje guatemalteco sin sentimentalismo.",
+      },
+    ];
+
+    genreSets.romantica = [
+      {
+        id: "rom_1",
+        title: "Los jueves de la librería vieja",
+        theme: "Novela romántica · Amor maduro, libros compartidos y segunda oportunidad sin melodrama",
+        premise:
+          "Un editor viudo de La Antigua y una restauradora de papel que llega por seis meses para catalogar una biblioteca privada descubren que ambos evitan quedarse en ningún lugar por miedo a volver a perder.",
+        controllingIdea:
+          "Querer de verdad exige aceptar que la otra persona puede marcharse y, aun así, abrir la puerta (McKee).",
+        lossMap:
+          "Ambos pierden la armadura de una vida ordenada y sin sobresaltos.",
+        witnessObject:
+          "Un marcador de cuero con una cita tachada a lápiz que pasa de un libro a otro.",
+        framework: "Kishōtenketsu + Genette (Focalización alterna contenida)",
+        manualBacking:
+          "Cap. 12.1 (intensidad inversamente proporcional a las palabras que la nombran), E-15 (cero lágrimas pedidas) y Cap. 13.3 (lo que no se dice).",
+        whyItFitsAuthor:
+          "Una historia de amor adulta, culta y contenida donde el afecto se muestra en gestos mínimos y libros, jamás en cursilería.",
+      },
+      {
+        id: "rom_2",
+        title: "Una casa con dos llaves",
+        theme: "Novela romántica · Reencuentro, malentendido antiguo y perdón práctico",
+        premise:
+          "Diez años después de romper un compromiso sin explicaciones, un arquitecto y una música coinciden en la restauración de un teatro provincial y descubren el dato que ambos desconocían aquella noche.",
+        controllingIdea:
+          "El amor no se reconstruye repitiendo promesas, sino corrigiendo con hechos el silencio que lo rompió (Egri).",
+        lossMap:
+          "Cada uno pierde la versión cómoda de su propio orgullo.",
+        witnessObject:
+          "Un diapasón de acero guardado en un estuche gastado.",
+        framework: "Vargas Llosa (Dato escondido y vasos comunicantes, Cap. 20.3)",
+        manualBacking:
+          "Cap. 13.7 (objeto testigo), Cap. 13.11 (humor como contrapeso) y Cap. 13.12 (final que no explica).",
+        whyItFitsAuthor:
+          "Combina elegancia sentimental, diálogo inteligente y arquitectura narrativa precisa.",
+      },
+      {
+        id: "rom_3",
+        title: "El cuaderno de traducción",
+        theme: "Novela romántica · Correspondencia, idioma y cercanía a través de la distancia",
+        premise:
+          "Un filólogo guatemalteco y una traductora española intercambian notas al margen sobre una novela olvidada del siglo XIX; al encontrarse por fin en un congreso, descubren que la voz escrita ocultaba una decisión difícil.",
+        controllingIdea:
+          "Las palabras acercan, pero solo la presencia real pone a prueba lo que se prometió por escrito (McKee).",
+        lossMap:
+          "Pierden la perfección segura de la distancia epistolar.",
+        witnessObject:
+          "Un ejemplar desencuadernado con anotaciones en dos tintas distintas.",
+        framework: "Barthes (Código hermenéutico y sémico) + Cap. 19.7 / 20.6",
+        manualBacking:
+          "Cap. 6–7 (norma panhispánica y diálogo sobrio), Cap. 13.2 (contención) y Cap. 18.2 (evitar el verbo «sentir»).",
+        whyItFitsAuthor:
+          "Dialoga directamente con tu mundo filológico, el vínculo hispánico y el amor por la lengua.",
+      },
+    ];
+
+    genreSets.thriller = [
+      {
+        id: "thr_1",
+        title: "La firma que nadie recuerda",
+        theme: "Thriller · Suplantación digital, ética y conspiración institucional",
+        premise:
+          "Un académico y consultor en Guatemala descubre que su firma digital aparece en el dictamen técnico que autorizó una licitación millonaria; tiene setenta y dos horas para probar la falsificación antes de que lo imputen.",
+        controllingIdea:
+          "Cuando la verdad depende de rastros digitales manipulables, la única defensa es la red de testigos reales (McKee).",
+        lossMap:
+          "El protagonista arriesga su nombre, su libertad y la tranquilidad de su familia.",
+        witnessObject:
+          "Un recibo impreso en papel térmico cuya hora desmiente el registro electrónico.",
+        framework: "Barthes (Código hermenéutico) + Vargas Llosa (Dato escondido, Cap. 20.3)",
+        manualBacking:
+          "Cap. 9 («la firma es uno»), Cap. 19.5 (Bécquer: dilación con detalles ciertos) y Cap. 20.7 (Pérez-Reverte: ritmo visual y diálogo cortante).",
+        whyItFitsAuthor:
+          "Combina tu interés por la tecnología, la honradez y el rigor documental en un thriller de reloj en marcha.",
+      },
+      {
+        id: "thr_2",
+        title: "El tercer expediente",
+        theme: "Thriller · Archivo secreto, chantaje y memoria política",
+        premise:
+          "Al catalogar la biblioteca de un juez recién fallecido, una archivista encuentra una carpeta sin índice con tres nombres vivos; esa misma tarde alguien entra a su casa buscando exactamente esas hojas.",
+        controllingIdea:
+          "Ocultar un crimen antiguo para proteger la paz presente solo garantiza que vuelva a cobrarse intereses (Truby).",
+        lossMap:
+          "La archivista pierde su anonimato y la confianza en su propio jefe.",
+        witnessObject:
+          "Una carpeta manila con un sello seco invertido en la esquina inferior.",
+        framework: "Todorov (Ruptura violenta) + Sábato (Tensión claustrofóbica, Cap. 20.5)",
+        manualBacking:
+          "Cap. 12.4 (corte antes del clímax), Cap. 13.5 (frase corta que detiene el pulso) y E-13 (cero adjetivos sensacionalistas).",
+        whyItFitsAuthor:
+          "Mantiene la tensión de thriller con prosa limpia, inteligencia y escenario guatemalteco creíble.",
+      },
+      {
+        id: "thr_3",
+        title: "Silencio en la redacción",
+        theme: "Thriller · Periodismo, desinformación algorítmica y testigo en peligro",
+        premise:
+          "Un columnista recibe pruebas de que una granja de modelos de IA está fabricando escándalos falsos para tumbar jueces; cuando su fuente desaparece, descubre que el siguiente perfil fabricado es el suyo.",
+        controllingIdea:
+          "La mentira industrial solo vence cuando logra que los hombres honrados callen por miedo al escándalo (Egri).",
+        lossMap:
+          "El columnista arriesga su reputación pública y la seguridad de su fuente.",
+        witnessObject:
+          "Una memoria USB metida dentro de un estuche de anteojos.",
+        framework: "McKee (Escalación de riesgo) + Borges (Precisión documental, Cap. 20.6)",
+        manualBacking:
+          "Cap. 13.4 (cuerpo antes que adjetivo), E-20 (cortar en alto) y Cap. 20.7 (diálogo con subtexto).",
+        whyItFitsAuthor:
+          "Aprovecha tu mirada crítica sobre la IA y el periodismo de opinión en una trama de ritmo implacable.",
+      },
+    ];
+
+    const chosenThemes = gLower.includes("hist")
+      ? genreSets.historica
+      : gLower.includes("avent")
+        ? genreSets.aventuras
+        : gLower.includes("rom")
+          ? genreSets.romantica
+          : gLower.includes("thrill") || gLower.includes("poli") || gLower.includes("negra")
+            ? genreSets.thriller
+            : defaultThemes;
 
     return {
       source: "local",
       model,
       fallbackReason,
       task: input.task,
-      frameworkUsed: "McKee (Idea controladora) + Egri (Premisa) + Manual v1.9",
-      diagnosis: `Tres propuestas de tema y trama diseñadas para tu voz editorial y el Manual v1.9. ${seedNote} Cada una parte de una pérdida verificable (Cap. 2.1), un objeto testigo concreto (Cap. 13.7) y un conflicto moral sin moraleja (Cap. 14.6).`,
+      frameworkUsed: `Género: ${genreLabel} · McKee / Egri + Manual v1.9`,
+      diagnosis: `Tres temas y títulos diseñados para «${genreLabel}», partiendo de tus intereses y experiencias (humanismo, filosofía, Guatemala, edición, lenguaje y dilemas morales sin sermón) y respaldados en el Manual v1.9.`,
       structuralNotes: [
-        "Cada trama evita la tesis explícita: el argumento moral (Truby) emerge del costo de las decisiones, no del discurso del narrador.",
-        "Las tres se sostienen sobre el mapa de la pérdida (Cap. 2.1) y el español de Guatemala en redonda sin costumbrismo forzado (Cap. 4, G-1–G-10).",
+        `Convenciones de «${genreLabel}» respetadas antes de cualquier giro (regla del Narratólogo).`,
+        "Cada propuesta incluye mapa de la pérdida (Cap. 2.1), objeto testigo (Cap. 13.7) y respaldo explícito en el Manual v1.9.",
       ],
       narrativeDebtsUpdate: [
-        "Al elegir una trama, el objeto testigo se convertirá en la primera deuda narrativa (arma de Chéjov).",
+        "Al elegir un tema, su objeto testigo pasará automáticamente a tu Biblia de historia como primera deuda narrativa.",
       ],
       styleAudit: [],
-      themeSuggestions: [
+      themeSuggestions: chosenThemes,
+    };
+  }
+
+  if (false) {
+    const _unused = [
         {
           id: "trama_imprenta",
           title: "La última prueba de galera",
@@ -287,8 +587,7 @@ export function runNarratologistLocally(
           whyItFitsAuthor:
             "Permite desplegar tu oído para el diálogo guatemalteco natural, la precisión física y el dilema ético encarnado en acciones mínimas.",
         },
-      ],
-    };
+      ]; void _unused;
   }
 
   if (input.task === "build_editorial_plan") {

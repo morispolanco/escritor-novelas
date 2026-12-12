@@ -361,3 +361,15 @@ export const THEORETICAL_FRAMEWORKS: {
 
 export const DEFAULT_AUTHOR_PROFILE =
   "Humanismo hispano, filosofía realista y pragmatista, vida y memoria en Guatemala (La Antigua, la capital, imprentas, archivos, universidades y familias), tensión entre tradición y tecnología/IA, dilemas morales concretos sin sermón ni sentimentalismo.";
+
+export const NOVEL_GENRES = [
+  "Novela histórica",
+  "Novela de aventuras",
+  "Novela romántica",
+  "Thriller",
+  "Novela policiaca / negra",
+  "Novela filosófica / de ideas",
+  "Novela psicológica",
+  "Ficción especulativa",
+  "Drama familiar",
+] as const;

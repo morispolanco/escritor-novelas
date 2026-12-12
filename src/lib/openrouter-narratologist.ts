@@ -232,6 +232,7 @@ function buildUserPrompt(input: NarratologistInput): string {
 
   return [
     `TAREA SOLICITADA: ${describeTask(input.task)}`,
+    `GÉNERO ELEGIDO POR EL AUTOR: ${input.genre?.trim() || "Novela literaria"} (respeta y aprovecha las convenciones de este género antes de cualquier subversión)`,
     `MARCO TEÓRICO PRIORITARIO: ${fw.label} (${fw.summary})`,
     `VOZ NARRATIVA: ${voice.label} (${voice.description})`,
     `AMBIENTACIÓN GUATEMALA (Reglas G-1–G-10): ${input.settingGuatemala ? "SÍ (aplicar Cap. 4 con naturalidad en redonda y voseo completo con tildes en diálogo)" : "NO (español culto panhispánico general)"}`,

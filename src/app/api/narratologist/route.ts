@@ -63,6 +63,7 @@ export async function POST(request: Request) {
       instruction?: string;
       targetCharacterName?: string;
       authorInterests?: string;
+      genre?: string;
     };
 
     const task: NarratologistTask =
@@ -116,6 +117,7 @@ export async function POST(request: Request) {
         instruction: (body.instruction ?? "").trim(),
         targetCharacterName: body.targetCharacterName,
         authorInterests: (body.authorInterests ?? "").trim(),
+        genre: (body.genre ?? "").trim(),
       },
       model
     );
